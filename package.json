@@ -1,0 +1,37 @@
+{
+  "name": "file-escrow-lab",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "chain": "node_modules\\@foundry-rs\\anvil-win32-amd64\\bin\\anvil.exe --host 127.0.0.1 --chain-id 31337",
+    "deploy": "tsx scripts/deploy.ts",
+    "api": "tsx server/main.ts",
+    "web": "vite --config web/vite.config.ts",
+    "build": "tsc --noEmit && vite build --config web/vite.config.ts",
+    "test": "tsx --test tests/system.test.ts"
+  },
+  "dependencies": {
+    "ethers": "^6.15.0",
+    "express": "^5.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@foundry-rs/anvil-win32-amd64": "1.7.1",
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "solc": "0.8.39",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.0.0"
+  },
+  "overrides": {
+    "tmp": "0.2.7"
+  }
+}

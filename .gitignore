@@ -1,0 +1,8 @@
+node_modules/
+.runtime/
+web/public/deployment.json
+web/dist/
+artifacts/
+cache/
+
+FileEscrow-lab2.5.zip

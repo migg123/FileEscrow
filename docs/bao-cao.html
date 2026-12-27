@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><title>
+    FileEscrow | Báo cáo thiết kế và kiểm thử
+  </title>
+  <style>
+    @page {
+      size: A4;
+      margin: 19mm 20mm;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #1a3029;
+      font:
+        11pt/1.5 "Segoe UI",
+        Arial,
+        sans-serif;
+    }
+    section {
+      break-after: page;
+    }
+    section:last-child {
+      break-after: auto;
+    }
+    header,
+    footer {
+      color: #446357;
+      font-size: 9pt;
+      letter-spacing: 0.05em;
+    }
+    header {
+      border-bottom: 1px solid #a0b4a6;
+      padding-bottom: 8pt;
+    }
+    h1 {
+      font-size: 32pt;
+      line-height: 1.12;
+      margin: 17pt 0 7pt;
+      letter-spacing: -0.04em;
+    }
+    h2 {
+      font-size: 17pt;
+      margin: 17pt 0 5pt;
+    }
+    h3 {
+      font-size: 12pt;
+      margin: 11pt 0 3pt;
+    }
+    p {
+      margin: 4pt 0 8pt;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10pt 0;
+    }
+    td,
+    th {
+      border-bottom: 1px solid #c6d4ca;
+      padding: 7pt 6pt;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #e4eee6;
+    }
+    footer {
+      margin-top: 16pt;
+      border-top: 1px solid #a0b4a6;
+      padding-top: 6pt;
+    }
+    code {
+      font-size: 10pt;
+    }
+    .lead {
+      font-size: 14pt;
+      color: #355d4b;
+    }
+    li {
+      margin-bottom: 5pt;
+    }
+  </style>
+  <section>
+    <header>BLOCKCHAIN VÀ ỨNG DỤNG &nbsp; / &nbsp; BÁO CÁO ĐỒ ÁN</header>
+    <h1>Mua bán tệp số<br />bằng hợp đồng ký quỹ</h1>
+    <p class="lead">FileEscrow · Ethereum cục bộ · ETH thử nghiệm</p>
+    <h2>1. Bài toán và phạm vi</h2>
+    <p>
+      Alice sở hữu tệp m. Bob biết trước giá trị băm d qua kênh mà mình tin cậy.
+      Hai bên chấp nhận tệp khi và chỉ khi SHA-256(m) = d. Hàm kiểm tra đọc toàn
+      bộ chuỗi byte, kể cả byte rỗng và ký tự xuống dòng. Việc đổi tên tệp giữ
+      nguyên kết quả. Giá trị băm xác định nội dung đã thỏa thuận, còn quyền tác
+      giả và chất lượng nội dung nằm ngoài điều kiện mua bán.
+    </p>
+    <h2>2. Các bên và trách nhiệm</h2>
+    <table>
+      <tr>
+        <th>Bên tham gia</th>
+        <th>Dữ liệu và quyết định</th>
+      </tr>
+      <tr>
+        <td>Alice</td>
+        <td>
+          Ấn định ví Bob, giá bán, d và thời lượng. Ký yêu cầu nộp tệp. Rút ETH
+          sau khi được ghi có.
+        </td>
+      </tr>
+      <tr>
+        <td>Bob</td>
+        <td>
+          Đối chiếu điều khoản, ký quỹ đúng giá, xác thực ví để tải. Gọi hợp
+          đồng để thu hồi tiền khi hết hạn.
+        </td>
+      </tr>
+      <tr>
+        <td>FileEscrow</td>
+        <td>
+          Giữ ETH, thực thi quyền theo địa chỉ và chuyển trạng thái. Giá và điều
+          kiện của đơn cố định sau khi tạo.
+        </td>
+      </tr>
+      <tr>
+        <td>Dịch vụ xác minh</td>
+        <td>
+          Đọc tệp, lưu bản đã kiểm tra, ký giao dịch xác nhận và giao tệp cho ví
+          Bob. Máy chủ giữ khóa xác minh riêng cho mỗi lần triển khai.
+        </td>
+      </tr>
+    </table>
+    <h2>3. Lý do chọn thiết kế</h2>
+    <p>
+      Đưa tệp lên chain sẽ công khai nội dung trước khi thanh toán. Chỉ lưu giá
+      trị băm trên chain cũng chưa chứng minh Alice đã giao dữ liệu. Thiết kế
+      dùng một dịch vụ tin cậy để nối việc kiểm tra byte với quyền thanh toán.
+      Lưu tệp tối đa 16 MiB trong SQLite giúp ghi nội dung và trạng thái chờ xác
+      nhận trong cùng một thao tác bền vững.
+    </p>
+    <footer>
+      FileEscrow &nbsp; · &nbsp; Thiết kế hệ thống &nbsp; / &nbsp; 1
+    </footer>
+  </section>
+  <section>
+    <header>FILEESCROW &nbsp; / &nbsp; GIAO THỨC</header>
+    <h1>Vòng đời một đơn hàng</h1>
+    <table>
+      <tr>
+        <th>Trạng thái đầu</th>
+        <th>Điều kiện và tác động</th>
+        <th>Trạng thái cuối</th>
+      </tr>
+      <tr>
+        <td>Chờ đặt tiền</td>
+        <td>
+          Bob gọi fund với đúng giá. Deadline bằng thời gian khối cộng thời
+          lượng.
+        </td>
+        <td>Đang giữ tiền</td>
+      </tr>
+      <tr>
+        <td>Đang giữ tiền</td>
+        <td>Tệp sai. Dịch vụ từ chối, Alice có thể nộp lại.</td>
+        <td>Đang giữ tiền</td>
+      </tr>
+      <tr>
+        <td>Đang giữ tiền</td>
+        <td>
+          Ví xác minh gọi settle trước deadline. Hợp đồng cộng giá bán vào số dư
+          có thể rút của Alice.
+        </td>
+        <td>Đã thanh toán</td>
+      </tr>
+      <tr>
+        <td>Đang giữ tiền</td>
+        <td>
+          Bob gọi refund từ đúng deadline. Hợp đồng gửi tiền gốc về ví Bob.
+        </td>
+        <td>Đã hoàn tiền</td>
+      </tr>
+    </table>
+    <h2>4. Kiểm tra và phân phối tệp</h2>
+    <p>
+      API cấp thử thách gồm định danh phiên triển khai, mã đơn, thao tác, địa
+      chỉ ví, nonce và thời điểm hết hạn. Ví ký thông điệp. Máy chủ tiêu thụ
+      nonce bằng một câu lệnh SQLite, kiểm tra chữ ký và đọc lại trạng thái hợp
+      đồng. Thử thách có hiệu lực hai phút. Một chữ ký tải tệp của đơn này không
+      cấp quyền nộp tệp hoặc truy cập đơn khác.
+    </p>
+    <p>
+      Sau khi băm khớp, dịch vụ chèn bản ghi chứa tệp theo mã đơn duy nhất. Các
+      lần nộp lại không ghi đè nội dung đã lưu. Trước khi ký settle, máy chủ
+      kiểm tra lại byte đã lưu. Khi tải, API yêu cầu trạng thái Settled cùng chữ
+      ký của Bob và kiểm tra lại bản lưu. Trình duyệt đối chiếu SHA-256 thêm một
+      lần trước khi lưu xuống máy.
+    </p>
+    <h2>5. Xử lý gián đoạn và tranh chấp</h2>
+    <p>
+      Nếu dịch vụ dừng ngay sau khi lưu tệp, bản ghi vẫn có cờ chờ. Dịch vụ chạy
+      lại sẽ quét và thử xác nhận tiếp. Nếu giao dịch trước đó đã thành công,
+      máy chủ đọc trạng thái cuối rồi bỏ cờ. Hàng đợi tuần tự hóa giao dịch dùng
+      chung ví xác minh. Hợp đồng chỉ cho thanh toán một lần.
+    </p>
+    <p>
+      Thời điểm khối chứa giao dịch quyết định quyền thanh toán. Việc nộp tệp
+      trước hạn chưa đảm bảo giao dịch sẽ được đưa vào khối trước hạn. Tại đúng
+      deadline, nhánh thanh toán đóng và nhánh hoàn tiền mở. Bob có thể thao tác
+      qua giao diện khi API đã dừng, miễn là ví và RPC còn hoạt động.
+    </p>
+    <footer>
+      FileEscrow &nbsp; · &nbsp; Giao thức và phục hồi &nbsp; / &nbsp; 2
+    </footer>
+  </section>
+  <section>
+    <header>FILEESCROW &nbsp; / &nbsp; ĐÁNH GIÁ</header>
+    <h1>Đối chiếu yêu cầu</h1>
+    <table>
+      <tr>
+        <th>Thuộc tính</th>
+        <th>Cơ chế và bằng chứng kiểm thử</th>
+      </tr>
+      <tr>
+        <td>Đúng đắn</td>
+        <td>
+          So sánh từng byte của tệp trả về với bản gốc. Kiểm tra khoản ghi có,
+          số dư Alice sau khi rút và phí giao dịch thực tế.
+        </td>
+      </tr>
+      <tr>
+        <td>Bảo mật</td>
+        <td>
+          Kho tệp nằm ngoài thư mục web. API kiểm tra trạng thái đã thanh toán
+          và chữ ký Bob. Test từ chối tải sớm, tải bằng ví khác và phát lại chữ
+          ký đã dùng.
+        </td>
+      </tr>
+      <tr>
+        <td>Công bằng</td>
+        <td>
+          Chỉ địa chỉ verifier được gọi settle. Thử đổi một byte làm API từ
+          chối, số dư ghi có giữ nguyên. Alice có thể sửa bằng cách nộp bản hợp
+          lệ trong hạn.
+        </td>
+      </tr>
+      <tr>
+        <td>Hoàn trả</td>
+        <td>
+          Test dừng API và đặt thời gian khối đúng deadline. Hợp đồng trả đủ gốc
+          cho Bob. Yêu cầu hoàn tiền trước hạn hoặc lặp lại sau đó đều thất bại.
+        </td>
+      </tr>
+      <tr>
+        <td>Chống gian lận</td>
+        <td>
+          Test sai người đặt, trả thiếu, đặt hai lần, tự xác nhận, ký sai đơn và
+          dùng nonce hết hạn. Kiểm tra hai trạng thái cuối loại trừ nhau.
+        </td>
+      </tr>
+    </table>
+    <h2>6. Kết quả và cách tái lập</h2>
+    <p>
+      <code>npm test</code> chạy sáu nhóm kiểm thử tích hợp trên mạng Anvil
+      tách biệt. Mỗi nhóm thực hiện nhiều bước đối chiếu qua RPC, HTTP hoặc
+      SQLite. Cả sáu nhóm đạt. <code>npm run build</code> kiểm tra kiểu và đóng
+      gói React thành công. README cung cấp ba kịch bản demo để người chấm lặp
+      lại bằng MetaMask.
+    </p>
+    <h2>7. Giả định và giới hạn</h2>
+    <p>
+      Dịch vụ trung thực và bảo vệ khóa là điều kiện để tin kết quả V(m). Dịch
+      vụ gian lận có thể làm lộ tệp hoặc ký sai. Nếu kho dữ liệu mất vĩnh viễn
+      sau thanh toán, hợp đồng không thể tái tạo tệp hoặc tự hoàn tiền. Cờ chờ
+      hỗ trợ phục hồi khi tiến trình bị dừng và ổ lưu trữ còn nguyên.
+    </p>
+    <p>
+      Demo cố định một node cục bộ, xác nhận sau một khối và dùng ví thử nghiệm.
+      Quyền quản trị RPC, truy cập hệ thống tệp hoặc biết khóa thử nghiệm nằm
+      ngoài mô hình kẻ gian. Người đã có bản sao từ nguồn khác, hoặc đã mua rồi
+      phân phối lại, cũng nằm ngoài phạm vi bảo vệ của hệ thống.
+    </p>
+    <footer>
+      FileEscrow &nbsp; · &nbsp; Kết quả và giới hạn &nbsp; / &nbsp; 3
+    </footer>
+  </section>
+</html>
